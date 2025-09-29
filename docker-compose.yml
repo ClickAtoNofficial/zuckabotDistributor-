@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  zuckabot:
+    build: .
+    container_name: zuckabot
+    restart: unless-stopped
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - ADMIN_IDS=${ADMIN_IDS}
+      - CHANNEL_ID=${CHANNEL_ID}
+      - GROUP_ID=${GROUP_ID}
+      - WEBHOOK_PORT=3001
+      - HEALTH_CHECK_PORT=3002
+    ports:
+      - "3001:3001"  # Webhook port
+      - "3002:3002"  # Health check port
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: Add a reverse proxy for webhook endpoint
+  nginx:
+    image: nginx:alpine
+    container_name: zuckabot-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - zuckabot
+    profiles:
+      - production
